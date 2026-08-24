@@ -4,7 +4,7 @@
   "format": "XQPVRN01",
   "version": 1,
   "file": "https://azgomoku.011203.xyz/iter440-66aa74b7.net",
-  "engine": "https://azgomoku.011203.xyz/alphazero-gomoku-3412a43b.js",
+  "engine": "https://azgomoku.011203.xyz/alphazero-gomoku-v2-8ec18530.js",
   "training_curve": "https://azgomoku.011203.xyz/policy_loss_analysis-iter440-288738d2.png",
   "sha256": "66aa74b70cd2a73b1c61616df13aaa4a61073d3c5cdf10c1979084212827b2c4",
   "size_bytes": 770380,
