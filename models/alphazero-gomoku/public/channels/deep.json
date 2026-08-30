@@ -1,12 +1,12 @@
 {
   "channel": "deep",
-  "release": "v1.0.0",
+  "release": "v1.1.0",
   "format": "XQPVRN01",
   "version": 1,
-  "file": "https://azgomoku.011203.xyz/iter440-66aa74b7.net",
+  "file": "https://azgomoku.011203.xyz/k1000-best80-19ea8c34.net",
   "engine": "https://azgomoku.011203.xyz/alphazero-gomoku-v2-8ec18530.js",
   "training_curve": "https://azgomoku.011203.xyz/policy_loss_analysis-iter440-288738d2.png",
-  "sha256": "66aa74b70cd2a73b1c61616df13aaa4a61073d3c5cdf10c1979084212827b2c4",
+  "sha256": "19ea8c343d81a20ae7288d4880c6c5e47784e3559c398e493e468e2665148ec5",
   "size_bytes": 770380,
   "parameter_count": 191853,
   "config": {
@@ -28,5 +28,5 @@
     "black_to_move"
   ],
   "rules": "15x15 freestyle gomoku; five-or-more wins; no forbidden moves",
-  "variant": "iter440 mainline final; high-budget regression baseline"
+  "variant": "k1000 iter80 gate champion; 70 percent vs iter440 at 512 sims; full L1-L7 gauntlet"
 }
