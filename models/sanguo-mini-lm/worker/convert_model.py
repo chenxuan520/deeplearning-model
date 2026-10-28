@@ -1,7 +1,7 @@
-import json, struct, os
+import json, struct, os, sys
 
-SRC = '/tmp/opencode/mini_lm/sanguo.model.json'
-OUT_DIR = '/tmp/opencode/sanguo-worker/weights'
+SRC = sys.argv[1] if len(sys.argv) > 1 else '/tmp/opencode/mini_lm/sanguo.model.json'
+OUT_DIR = sys.argv[2] if len(sys.argv) > 2 else '/tmp/opencode/sanguo-worker/weights'
 os.makedirs(OUT_DIR, exist_ok=True)
 
 m = json.load(open(SRC))

@@ -142,7 +142,7 @@ loss 仍在下降通道中，若继续训（`--resume-checkpoint --epochs 20`）
   训练集抽查 6/6 事实正确且自动停止;**留出集**(没见过的问法)格式与停止学会了、
   事实会答错(把"庞统字士元"套到庞德头上)——格式泛化、事实不泛化,符合小模型预期。
 - 遗忘代价:续写仍可行,但混入 SFT 语感("之心也"式收尾、托孤化用词),归档性遗忘肉眼可辨。
-- 产物 `model/sanguo_sft.param(.vocab)` 为本地文件(gitignored)。数据集之外未改动 Worker 部署。
+- 产物 `model/sanguo_sft.param(.vocab)` 为本地文件(gitignored)。
 
 ## 部署（Cloudflare Worker，`worker/`）
 
@@ -171,6 +171,21 @@ curl https://minilm.011203.xyz/v1/chat/completions \
 ```
 
 注：这是纯续写模型，messages 的 content 会按行拼接作为续写前缀，没有对话模板。
+
+### SFT 问答接口(与续写版并存)
+
+`POST /sft/v1/chat/completions`,OpenAI 协议与新路径隔离:content 会被包装成
+「问<问题>\n答」喂给 SFT 权重,生成遇换行即停(`finish_reason: stop`);
+流式/温度/top_p 均支持。SFT 资产放 `public/sft/`(manifest.json 在库,
+weights.bin 与基座惯例一致,仅构建期经 `convert_model.py` 生成、随部署上传)。
+
+```bash
+curl https://minilm.011203.xyz/sft/v1/chat/completions \
+  -H 'content-type: application/json' \
+  -d '{"messages":[{"role":"user","content":"孔明字何"}],
+       "max_tokens":20,"temperature":0.05}'
+# -> "诸葛亮字孔明,瑯琊阳都人也。"  finish_reason: stop
+```
 
 ## 相关代码改动（在框架仓库，未含于本仓库）
 

@@ -8,23 +8,32 @@
 //                                (raw continuation model: message contents are
 //                                simply joined as the prompt; supports
 //                                temperature/top_p/max_tokens/stream)
+//   POST /sft/v1/chat/completions  answer-only SFT 模型(同架构,80 epochs 问答微调):
+//                                content 按 问<问题>\n答 包装,生成遇换行即停
 //   POST /api/generate           internal simple API ({prompt,num,temperature,topK})
+//
+// 静态资产:/manifest.json、/weights.bin(基座),/sft/manifest.json、
+// /sft/weights.bin(SFT),runner.js(浏览器端推理引擎,两版模型通用)。
 //
 // NOTE: server-side generation needs Workers Paid (per-request CPU >10ms).
 // The demo page runs inference in the visitor's browser instead.
 
 // ---------- engine (port of src/deeplearning/transformer/*.cpp) ----------
 
-let MODEL = null;
+const MODELS = {};
 
-async function loadModel(env) {
-  if (MODEL) return MODEL;
+// variant '' = 基座续写模型(public/,原始 12-epoch 预训练);
+// variant 'sft' = 问答 SFT 模型(public/sft/,同架构,仅权重数据不同)。
+async function loadModel(env, variant = '') {
+  if (MODELS[variant]) return MODELS[variant];
+  const base = variant === 'sft' ? '/sft' : '';
   const [manifestObj, weightsObj] = await Promise.all([
-    env.ASSETS.fetch('https://assets.local/manifest.json'),
-    env.ASSETS.fetch('https://assets.local/weights.bin'),
+    env.ASSETS.fetch('https://assets.local' + base + '/manifest.json'),
+    env.ASSETS.fetch('https://assets.local' + base + '/weights.bin'),
   ]);
   if (!manifestObj.ok || !weightsObj.ok) {
-    throw new Error('weights assets missing (manifest.json / weights.bin)');
+    throw new Error('weights assets missing (' + base + '/manifest.json' +
+                    base + '/weights.bin)');
   }
   const manifest = await manifestObj.json();
   const buf = await weightsObj.arrayBuffer();
@@ -35,10 +44,10 @@ async function loadModel(env) {
   }
   const charToId = new Map();
   manifest.vocabulary.forEach((ch, i) => charToId.set(ch, i));
-  MODEL = {
+  MODELS[variant] = {
     cfg: manifest.config, vocab: manifest.vocabulary, charToId, t: tensors,
   };
-  return MODEL;
+  return MODELS[variant];
 }
 
 function lnRow(x, out, s, b, eps) {
@@ -226,10 +235,11 @@ function encodePrompt(model, text) {
 // ---------- openai-compatible helpers ----------
 
 const MODEL_ID = 'sanguo-mini-lm';
+const MODEL_ID_SFT = 'sanguo-mini-lm-sft';
 
-function completionChunk(id, created, delta, finish) {
+function completionChunk(modelId, id, created, delta, finish) {
   return {
-    id, object: 'chat.completion.chunk', created, model: MODEL_ID,
+    id, object: 'chat.completion.chunk', created, model: modelId,
     choices: [{ index: 0, delta, finish_reason: finish }],
   };
 }
@@ -489,7 +499,9 @@ async function handle(request, env) {
       });
     }
 
-    if (url.pathname === '/api/generate' || url.pathname === '/v1/chat/completions') {
+    const isSft = url.pathname === '/sft/v1/chat/completions';
+    if (url.pathname === '/api/generate' || url.pathname === '/v1/chat/completions' ||
+        isSft) {
       if (request.method !== 'POST') {
         return new Response('method not allowed', { status: 405 });
       }
@@ -499,11 +511,15 @@ async function handle(request, env) {
       } catch {
         return new Response('invalid JSON body', { status: 400 });
       }
-      const model = await loadModel(env);
+      const model = await loadModel(env, isSft ? 'sft' : '');
+      const modelId = isSft ? MODEL_ID_SFT : MODEL_ID;
 
-      const isChat = url.pathname === '/v1/chat/completions';
-      const promptText = isChat ? messagesToPrompt(body.messages)
-                                : String(body.prompt ?? '');
+      const isChat = url.pathname === '/v1/chat/completions' || isSft;
+      const joined = isChat ? messagesToPrompt(body.messages)
+                            : String(body.prompt ?? '');
+      // SFT 模型按训练模板包装:问<问题>\n答,生成遇换行即停(finish stop)。
+      const promptText = isSft ? '问' + joined + '\n答' : joined;
+      const stopAtNewline = isSft;
       const ids = encodePrompt(model, promptText);
       if (ids.length === 0) {
         return Response.json(
@@ -521,10 +537,15 @@ async function handle(request, env) {
       if (!wantStream) {
         const cur = ids.slice();
         let text = '';
+        let finishReason = 'length';
         for (let i = 0; i < num; i++) {
           const logits = forward(model, cur);
           const next = greedy ? greedyToken(logits)
                               : sampleToken(logits, temperature, topK, topP);
+          if (stopAtNewline && model.vocab[next] === '\n') {
+            finishReason = 'stop';
+            break;
+          }
           cur.push(next);
           text += model.vocab[next];
         }
@@ -537,11 +558,11 @@ async function handle(request, env) {
           id: 'chatcmpl-' + Math.random().toString(36).slice(2),
           object: 'chat.completion',
           created: Math.floor(Date.now() / 1000),
-          model: MODEL_ID,
+          model: modelId,
           choices: [{
             index: 0,
             message: { role: 'assistant', content: text },
-            finish_reason: 'length',
+            finish_reason: finishReason,
           }],
           usage: {
             prompt_tokens: ids.length,
@@ -559,21 +580,33 @@ async function handle(request, env) {
         start(controller) {
           const cur = ids.slice();
           let i = 0;
+          let done = false;
           const send = (obj) => controller.enqueue(
               encoder.encode('data: ' + JSON.stringify(obj) + '\n\n'));
-          send(completionChunk(id, created, { role: 'assistant' }, null));
+          send(completionChunk(modelId, id, created, { role: 'assistant' }, null));
+          const finish = (reason) => {
+            send(completionChunk(modelId, id, created, {}, reason));
+            controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+            controller.close();
+          };
           const step = () => {
+            if (done) return;
             if (i >= num) {
-              send(completionChunk(id, created, {}, 'length'));
-              controller.enqueue(encoder.encode('data: [DONE]\n\n'));
-              controller.close();
+              done = true;
+              finish('length');
               return;
             }
             const logits = forward(model, cur);
             const next = greedy ? greedyToken(logits)
                                 : sampleToken(logits, temperature, topK, topP);
+            if (stopAtNewline && model.vocab[next] === '\n') {
+              done = true;
+              finish('stop');
+              return;
+            }
             cur.push(next);
-            send(completionChunk(id, created, { content: model.vocab[next] }, null));
+            send(completionChunk(modelId, id, created,
+                                 { content: model.vocab[next] }, null));
             i++;
             setTimeout(step, 0);
           };
@@ -591,7 +624,7 @@ async function handle(request, env) {
     // 未命中路由:交回静态资产(manifest.json / weights.bin / runner.js),
     // 由外层统一补 CORS 头,供其他站点跨域 fetch 权重。
     const assetResp = await env.ASSETS.fetch(request);
-    if (url.pathname === '/weights.bin') {
+    if (url.pathname === '/weights.bin' || url.pathname === '/sft/weights.bin') {
       // 权重基本不变:给一年 immutable 缓存,刷新/重开浏览器都直接命中,
       // 不再回源验证。换权重时需改文件名(如 weights.v2.bin)或加 query 版本号。
       const cached = new Response(assetResp.body, assetResp);
