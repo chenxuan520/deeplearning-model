@@ -114,6 +114,36 @@ loss 仍在下降通道中，若继续训（`--resume-checkpoint --epochs 20`）
 # 不传 --prompt 进入交互模式（输一句生成一句，空行/:q 退出）
 ```
 
+## SFT(问答微调,`sft/`、`model/sanguo_sft.param`)
+
+在 12-epoch 基座上做一次"只对回答计 loss"的指令微调,演示从"只会续写"到"会一问一答"。
+
+- 数据:`sft/sanguo_sft_train.tsv`(221 条)+ `sanguo_sft_holdout.tsv`(20 条留出),
+  TSV 格式 `问题<TAB>回答`。全部字符严格对齐语料用字(瑯琊而非琅琊、长板为古体、
+  "陪了夫人又折兵"按古本写法),每条总长不超 48 token(模型 context 上限)。
+- 训练:从 `sanguo.param` 出发,lr 1e-4、batch 16、24 线程,分 5/15/60 三轮共 80 epochs
+  (约 54 分钟 CPU;每轮重起进程,Adam 状态冷启动)。answer-only loss 3.62 → **0.091**。
+- 命令:
+
+  ```bash
+  ./bin/mini_lm train --model sanguo_sft.param \
+    --sft-file ../sft/sanguo_sft_train.tsv \
+    --epochs 60 --batch-size 16 --thread-num 24 \
+    --learning-rate 1e-4 --no-checkpoint
+  ```
+
+- 效果(温度 0.05,同一问题对照):
+
+  | 问题 | 基座(续写模型) | SFT 后 |
+  |---|---|---|
+  | 问孔明字何 | 曰此人乃汉室宗亲,乃汉室宗亲,…(漫无止境地续写) | 诸葛亮字孔明,瑯琊阳都人也。(到句号+换行即停) |
+  | 问温酒斩华雄者谁 | 曰吾乃西川之人也。遂令张郃为先锋… | 关羽温酒未冷,已斩华雄也。 |
+
+  训练集抽查 6/6 事实正确且自动停止;**留出集**(没见过的问法)格式与停止学会了、
+  事实会答错(把"庞统字士元"套到庞德头上)——格式泛化、事实不泛化,符合小模型预期。
+- 遗忘代价:续写仍可行,但混入 SFT 语感("之心也"式收尾、托孤化用词),归档性遗忘肉眼可辨。
+- 产物 `model/sanguo_sft.param(.vocab)` 为本地文件(gitignored)。数据集之外未改动 Worker 部署。
+
 ## 部署（Cloudflare Worker，`worker/`）
 
 - `worker/convert_model.py`：`web_model_export` JSON → Float32 二进制
@@ -148,3 +178,7 @@ curl https://minilm.011203.xyz/v1/chat/completions \
 - `src/demo/mini_lm/main.cpp`：+`--sample-stride`，generate 流式输出与交互模式
 - `src/demo/mini_lm/CMakeLists.txt`：GCC 8 链接 `stdc++fs` 修复
 - `docs/mini-lm-demo.md`：对应参数文档
+- `src/deeplearning/transformer/mini_transformer_lm.*`:各 Train/CalcNextTokenLoss/CalcPerplexity
+  +`ignore_prefix`(只对回答计 loss 的掩码)
+- `src/demo/mini_lm/main.cpp`:+`--sft-file`(问答 SFT)
+- `src/test/transformer/transformer_test.h`:掩码语义定向测试 x4
