@@ -331,6 +331,12 @@ const HTML_PAGE = `<!DOCTYPE html>
   }
   .controls input[type="number"]:focus { border-color: var(--cinnabar); }
   .controls .check { display: inline-flex; align-items: center; gap: 5px; }
+  .modes { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .modes button { font-family: inherit; font-size: 13px; letter-spacing: 2px; text-indent: 2px; padding: 4px 14px; background: transparent; color: var(--ink-light); border: none; cursor: pointer; box-shadow: none; }
+  .modes button + button { border-left: 1px solid var(--line); }
+  .modes button.active { background: var(--cinnabar); color: #f9efe0; }
+  .modes button:hover:not(:disabled):not(.active) { background: var(--paper-dark); color: var(--cinnabar-deep); }
+
   .btns { margin-left: auto; display: flex; gap: 10px; }
   button {
     font-family: inherit; font-size: 15px; letter-spacing: 4px; text-indent: 4px;
@@ -395,6 +401,10 @@ const HTML_PAGE = `<!DOCTYPE html>
   </p>
   <textarea id="prompt" rows="2" placeholder="起个头，譬如：却说曹操">却说曹操</textarea>
   <div class="controls">
+    <div class="modes">
+      <button id="mode-cont" class="active" type="button">续写</button>
+      <button id="mode-qa" type="button">问答 SFT</button>
+    </div>
     <label>字数 <input id="num" type="number" value="80" min="1" max="500"></label>
     <label>温度 <input id="temp" type="number" value="0.8" step="0.1" min="0.1" max="2"></label>
     <label>top-k <input id="topk" type="number" value="10" min="0"></label>
@@ -424,32 +434,69 @@ const out = document.getElementById('out');
 const status = document.getElementById('status');
 const goBtn = document.getElementById('go');
 const stopBtn = document.getElementById('stop');
-let model = null;
+const promptEl = document.getElementById('prompt');
+const modeBtns = [document.getElementById('mode-cont'), document.getElementById('mode-qa')];
+const models = {};   // '' 基座续写 / 'sft' 问答
+let mode = 'cont';
 let aborted = false;
+
+async function ensureModel(variant, label) {
+  if (models[variant]) return models[variant];
+  status.innerHTML = (label || '') + '权重下载中 <span class="bar"><i id="bar"></i></span>';
+  models[variant] = await loadModel((p) => {
+    const bar = document.getElementById('bar');
+    if (bar) bar.style.width = (p * 100).toFixed(0) + '%';
+  }, variant);
+  status.textContent = '模型就绪（本机推演，约 0.2-0.6 秒/字）';
+  return models[variant];
+}
 
 (async () => {
   try {
-    status.innerHTML = '权重下载中 <span class="bar"><i id="bar"></i></span>';
-    model = await loadModel((p) => {
-      const bar = document.getElementById('bar');
-      if (bar) bar.style.width = (p * 100).toFixed(0) + '%';
-    });
-    status.textContent = '模型就绪（本机推演，约 0.2-0.6 秒/字）';
+    await ensureModel('', '');
   } catch (e) {
     status.textContent = '模型加载失败：' + e.message;
   }
 })();
 
+modeBtns.forEach((btn) => {
+  btn.onclick = async () => {
+    const next = btn.id === 'mode-qa' ? 'qa' : 'cont';
+    if (next === mode) return;
+    mode = next;
+    modeBtns.forEach((b) => b.classList.toggle('active', b === btn));
+    if (!promptEl.value.trim()) promptEl.value = mode === 'qa' ? '孔明字何' : '却说曹操';
+    promptEl.placeholder = mode === 'qa' ? '问个三国常识，譬如：孔明字何' : '起个头，譬如：却说曹操';
+    if (mode === 'qa' && !models.sft) {
+      try {
+        status.textContent = '';
+        await ensureModel('sft', 'SFT ');
+        status.textContent = '问答模型就绪（221 条三国问答微调，回答到换行即停）';
+      } catch (e) {
+        status.textContent = '问答模型加载失败：' + e.message;
+      }
+    } else {
+      status.textContent = mode === 'qa'
+        ? '问答模式：221 条三国问答微调，回答到换行即停'
+        : '续写模式：基座模型接着开头往下写';
+    }
+  };
+});
+
 stopBtn.onclick = () => { aborted = true; };
 
 goBtn.onclick = async () => {
+  const variant = mode === 'qa' ? 'sft' : '';
+  const model = models[variant];
   if (!model) { status.textContent = '模型尚在加载中…'; return; }
   const greedy = document.getElementById('greedy').checked;
   const temperature = +document.getElementById('temp').value || 0.8;
   const topK = +document.getElementById('topk').value || 0;
   const num = Math.min(Math.max(1, +document.getElementById('num').value || 80), 500);
-  const cur = encodePrompt(model, document.getElementById('prompt').value);
-  if (cur.length === 0) { out.textContent = ''; status.textContent = '开头里没有词表内的字（模型只识汉字与逗号句号）。'; return; }
+  let promptText = promptEl.value;
+  if (mode === 'qa') promptText = '问' + promptText + '\\n答';
+  const cur = encodePrompt(model, promptText);
+  if (cur.length === 0) { out.textContent = ''; status.textContent = '内容里没有词表内的字（模型只识汉字与逗号句号）。'; return; }
   aborted = false;
   goBtn.disabled = true;
   stopBtn.style.display = 'inline-block';
@@ -460,6 +507,7 @@ goBtn.onclick = async () => {
       if (aborted) break;
       const logits = forward(model, cur);
       const next = greedy ? greedyToken(logits) : sampleToken(logits, temperature, topK, 1);
+      if (mode === 'qa' && model.vocab[next] === '\\n') break;
       cur.push(next);
       out.textContent += model.vocab[next];
       await new Promise((r) => setTimeout(r, 0));

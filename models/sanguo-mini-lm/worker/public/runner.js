@@ -1,13 +1,16 @@
 // Browser-side inference for the deeplearning-repo MiniTransformerLM
 // (decoder, utf8-char) trained on 三国演义. 1:1 port of the C++ forward path.
 
-let MODEL = null;
+// '' = 基座续写模型(/manifest.json + /weights.bin);
+// 'sft' = 问答 SFT 模型(/sft/…),同架构仅权重不同,缓存按变体分开。
+const MODELS = {};
 
-export async function loadModel(onProgress) {
-  if (MODEL) return MODEL;
+export async function loadModel(onProgress, variant = '') {
+  if (MODELS[variant]) return MODELS[variant];
+  const base = variant === 'sft' ? '/sft' : '';
   const [manifest, wresp] = await Promise.all([
-    fetch('/manifest.json').then((r) => r.json()),
-    fetch('/weights.bin'),
+    fetch(base + '/manifest.json').then((r) => r.json()),
+    fetch(base + '/weights.bin'),
   ]);
   const total = +wresp.headers.get('content-length') || 0;
   const reader = wresp.body.getReader();
@@ -33,8 +36,8 @@ export async function loadModel(onProgress) {
   }
   const charToId = new Map();
   manifest.vocabulary.forEach((ch, i) => charToId.set(ch, i));
-  MODEL = { cfg: manifest.config, vocab: manifest.vocabulary, charToId, t: tensors };
-  return MODEL;
+  MODELS[variant] = { cfg: manifest.config, vocab: manifest.vocabulary, charToId, t: tensors };
+  return MODELS[variant];
 }
 
 function lnRow(x, out, s, b, eps) {

@@ -152,7 +152,7 @@ loss 仍在下降通道中，若继续训（`--resume-checkpoint --epochs 20`）
   OpenAI 兼容接口（`/v1/models`、`/v1/chat/completions`，支持
   `temperature` / `top_p` / `max_tokens` / `stream:true`）
 - `worker/public/runner.js`：同一份引擎的浏览器版（网页在你本地浏览器推理，
-  免费计划友好）
+  免费计划友好）,演示页可切换「续写 / 问答 SFT」两种模式
 - 一致性验证：`worker/test_local.mjs`（Node 下与 C++ 贪心输出逐字节一致）
 
 部署方式：
