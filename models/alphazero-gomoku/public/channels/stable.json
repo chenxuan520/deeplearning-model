@@ -5,6 +5,7 @@
   "version": 1,
   "file": "https://azgomoku.011203.xyz/k1000-best80-19ea8c34.net",
   "engine": "https://azgomoku.011203.xyz/alphazero-gomoku-v2-8ec18530.js",
+  "webgpu_channel": "https://azgomoku.011203.xyz/channels/webgpu.json",
   "training_curve": "https://azgomoku.011203.xyz/policy_loss_analysis-iter440-288738d2.png",
   "sha256": "19ea8c343d81a20ae7288d4880c6c5e47784e3559c398e493e468e2665148ec5",
   "size_bytes": 770380,

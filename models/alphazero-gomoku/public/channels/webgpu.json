@@ -1,0 +1,36 @@
+{
+  "channel": "webgpu",
+  "release": "v2.0.0",
+  "format": "XQPVRN02",
+  "version": 2,
+  "dtype": "fp16",
+  "fused_bn": true,
+  "backend": "webgpu",
+  "file": "https://azgomoku.011203.xyz/gpuB3p2b-128x12-iter30-fp16-8e96a47e.net",
+  "engine": "https://azgomoku.011203.xyz/alphazero-gomoku-v3-faf99b08.js",
+  "fallback_channel": "https://azgomoku.011203.xyz/channels/stable.json",
+  "training_curve": "https://azgomoku.011203.xyz/policy_loss_analysis-iter440-288738d2.png",
+  "sha256": "8e96a47ea48446bdbe9913b35b5b220e1597d22e832196b5b84edcd7da9c3995",
+  "size_bytes": 7333816,
+  "parameter_count": 3666346,
+  "config": {
+    "input_channels": 4,
+    "board_height": 15,
+    "board_width": 15,
+    "trunk_channels": 128,
+    "residual_blocks": 12,
+    "policy_channels": 2,
+    "policy_size": 225,
+    "value_channels": 1,
+    "value_hidden_dim": 64,
+    "batch_norm_epsilon": 1e-05
+  },
+  "input_planes": [
+    "current_player_stones",
+    "opponent_stones",
+    "last_move",
+    "black_to_move"
+  ],
+  "rules": "15x15 freestyle gomoku; five-or-more wins; no forbidden moves",
+  "variant": "v2.0.0 gpuB3p2b-128x12-iter30 FP16 fused-BN; 262,656 pure-AZ GPU self-play games; ~2400 Elo@48sims, ~2685 Elo@512sims, 98.57% L1-L7 gauntlet@48sims"
+}

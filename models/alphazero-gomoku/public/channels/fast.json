@@ -3,10 +3,11 @@
   "release": "v1.1.0",
   "format": "XQPVRN01",
   "version": 1,
-  "file": "https://azgomoku.011203.xyz/fast-iter4-1bbd8634.net",
+  "file": "https://azgomoku.011203.xyz/k1000-best80-19ea8c34.net",
   "engine": "https://azgomoku.011203.xyz/alphazero-gomoku-v2-8ec18530.js",
+  "webgpu_channel": "https://azgomoku.011203.xyz/channels/webgpu.json",
   "training_curve": "https://azgomoku.011203.xyz/policy_loss_analysis-iter440-288738d2.png",
-  "sha256": "1bbd86347ee4942f8b99c9732f8afbd20c896bd5ef703eac87f11f45dedb26ad",
+  "sha256": "19ea8c343d81a20ae7288d4880c6c5e47784e3559c398e493e468e2665148ec5",
   "size_bytes": 770380,
   "parameter_count": 191853,
   "config": {
@@ -28,5 +29,5 @@
     "black_to_move"
   ],
   "rules": "15x15 freestyle gomoku; five-or-more wins; no forbidden moves",
-  "variant": "low-simulation policy-distilled; iter440 trunk/value frozen; policy head only"
+  "variant": "k1000-best80 32x4 CPU fallback/fast pointer (legacy fast-iter4 archived in GitHub release alphazero-gomoku-32x4-archive)"
 }

@@ -22,24 +22,28 @@ PUBLIC_BASE = "https://azgomoku.011203.xyz"
 
 
 def parse_header_bytes(data):
-    if len(data) != 64 or data[:8] != b"XQPVRN01":
-        raise ValueError("not an XQPVRN01 model")
+    if len(data) != 64 or data[:8] not in (b"XQPVRN01", b"XQPVRN02"):
+        raise ValueError("not an XQPVRN01/XQPVRN02 model")
+    magic = data[:8].decode("ascii")
     values = struct.unpack("<I11i2f", data[8:])
     version = values[0]
-    if version != 1:
-        raise ValueError("unsupported model version: %d" % version)
+    expected_version = 2 if magic == "XQPVRN02" else 1
+    if version != expected_version:
+        raise ValueError("unsupported model version %d for %s" % (version, magic))
     keys = [
         "input_channels", "board_height", "board_width", "trunk_channels",
         "residual_blocks", "policy_channels", "policy_size",
         "value_channels", "value_hidden_dim", "thread_num", "rand_seed",
     ]
     config = dict(zip(keys, values[1:12]))
+    config["format"] = magic
+    config["version"] = version
     config["batch_norm_epsilon"] = values[12]
     config["batch_norm_momentum"] = values[13]
     return config
 
 
-def expected_vector_lengths(config):
+def expected_tensor_specs(config):
     trunk = config["trunk_channels"]
     input_channels = config["input_channels"]
     blocks = config["residual_blocks"]
@@ -48,6 +52,25 @@ def expected_vector_lengths(config):
     value_channels = config["value_channels"]
     value_hidden = config["value_hidden_dim"]
     cells = config["board_height"] * config["board_width"]
+
+    if config.get("format") == "XQPVRN02":
+        specs = []
+        for out_ch, in_ch, k in (
+            [(trunk, input_channels, 3)]
+            + [(trunk, trunk, 3), (trunk, trunk, 3)] * blocks
+            + [(policy_channels, trunk, 1)]
+        ):
+            specs.append((out_ch * in_ch * k * k, 2))
+            specs.append((out_ch, 4))
+        specs.append((policy_size * policy_channels * cells, 2))
+        specs.append((policy_size, 4))
+        specs.append((value_channels * trunk, 2))
+        specs.append((value_channels, 4))
+        specs.append((value_hidden * value_channels * cells, 2))
+        specs.append((value_hidden, 4))
+        specs.append((value_hidden, 2))
+        specs.append((1, 4))
+        return specs
 
     def conv(out_channels, in_channels, kernel):
         return [out_channels * in_channels * kernel * kernel, out_channels]
@@ -64,16 +87,14 @@ def expected_vector_lengths(config):
     lengths += conv(value_channels, trunk, 1) + batch_norm(value_channels)
     lengths += [value_hidden * value_channels * cells, value_hidden]
     lengths += [value_hidden, 1]
-    if len(lengths) != 72:
-        raise ValueError("internal tensor layout error")
-    return lengths
+    return [(length, 4) for length in lengths]
 
 
 def validate_model(path):
     with path.open("rb") as source:
         header = source.read(64)
         config = parse_header_bytes(header)
-        for index, expected in enumerate(expected_vector_lengths(config)):
+        for index, (expected, elem_bytes) in enumerate(expected_tensor_specs(config)):
             prefix = source.read(8)
             if len(prefix) != 8:
                 raise ValueError("truncated tensor prefix at index %d" % index)
@@ -81,8 +102,8 @@ def validate_model(path):
             if count != expected:
                 raise ValueError("tensor %d length mismatch: %d != %d" %
                                  (index, count, expected))
-            payload = source.read(count * 4)
-            if len(payload) != count * 4:
+            payload = source.read(count * elem_bytes)
+            if len(payload) != count * elem_bytes:
                 raise ValueError("truncated tensor payload at index %d" % index)
         if source.read(1):
             raise ValueError("trailing bytes after final tensor")
@@ -211,7 +232,7 @@ def main():
     parser.add_argument("--label", required=True)
     parser.add_argument("--release", required=True)
     parser.add_argument("--variant", required=True)
-    parser.add_argument("--channel", choices=("stable", "fast", "deep"),
+    parser.add_argument("--channel", choices=("stable", "fast", "deep", "webgpu"),
                         default="stable")
     parser.add_argument("--deploy", action="store_true")
     args = parser.parse_args()
