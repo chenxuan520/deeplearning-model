@@ -1,0 +1,5 @@
+# 同步生成的产物与本地 EdgeOne 缓存不入库
+public/
+.edgeone/
+.env
+.env.*
