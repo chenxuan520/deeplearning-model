@@ -1,6 +1,6 @@
 # grokking-loop-microscope
 
-用于复现并导出电子书 [deeplearning.011203.xyz/grokking-loop-lab.html](https://deeplearning.011203.xyz/grokking-loop-lab.html) 所需的两套 **Colab Tesla T4 GPU 实训机理轨迹**（PyTorch CUDA）：
+用于复现并导出电子书 [第 30 章 GPU 顿悟显微镜](https://deeplearning.011203.xyz/chapter-30.html#gpu-grokking-microscope) 与 [第 20 章 Loop 实测台](https://deeplearning.011203.xyz/chapter-20.html#gpu-loop-theater) 所需的两套 **Colab Tesla T4 GPU 实训机理轨迹**（PyTorch CUDA）：
 
 1. **实验一 · 1-Layer Transformer 模加法顿悟（Grokking & Ungrokking）**
    - **任务**：`(a + b) mod 113`（12,769 题，42% 训练 `5,362` / 58% 测试 `7,407`）
