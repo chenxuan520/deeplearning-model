@@ -11,6 +11,7 @@
 | [sanguo-mini-lm](models/sanguo-mini-lm/) | 字符级中文语言模型（utf8-char） | ~182 万 | 《三國志演義》简体清洗版 57 万字（Gutenberg #23950，公有领域） | loss 3.62 / ppl 37.2 | [网页 & OpenAI 兼容 API](https://minilm.011203.xyz) |
 | [xiangqi-8992](models/xiangqi-8992/) | 象棋 policy/value ResNet + PUCT | 484 万 | 授权/自有/公开象棋棋谱 + 16 局 512-PUCT 自博弈 | vs 8991: 24-13-13；gentle: 0-12-0 | 本地 8992 端口；Cloudflare Worker 不适合直接推理 |
 | [alphazero-gomoku](models/alphazero-gomoku/) | 15×15 五子棋 AlphaZero Policy-Value ResNet + PUCT | 19.2 万 | 纯自对弈 + 可选冻结600-sim教师policy蒸馏 | stable=iter440（48-sim全循环第一）；fast=v1.1 policy蒸馏版 | 浏览器本地前向 + 有界复用 MCTS（固定stable通道） |
+| [grokking-loop-microscope](models/grokking-loop-microscope/) | 1-Layer Transformer 模加法顿悟（`p=113`）+ Looped Transformer 多跳指针追踪 | 22.7 万 / 15.8 万 | 合成模加法（12,769 题）+ 16 节点随机置换图 | Grokking 前 6 频消融 100%→0.62%；1L Loop 零样本外推 H=12 达 100% | [GPU 顿悟与 Loop 显微镜](https://deeplearning.011203.xyz/grokking-loop-lab.html) |
 
 ## 目录约定
 
